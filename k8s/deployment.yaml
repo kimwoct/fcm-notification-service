@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fcm-notification-service
+  labels:
+    app: fcm-notification-service
+    version: v1
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: fcm-notification-service
+  template:
+    metadata:
+      labels:
+        app: fcm-notification-service
+        version: v1
+    spec:
+      containers:
+        - name: fcm-service
+          image: fcm-notification-service:1.0.0
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "prod"
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: fcm-db-secret
+                  key: url
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: fcm-db-secret
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: fcm-db-secret
+                  key: password
+            - name: FCM_CREDENTIAL_JSON
+              valueFrom:
+                secretKeyRef:
+                  name: fcm-firebase-secret
+                  key: credential-json
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: fcm-jwt-secret
+                  key: secret
+            - name: EUREKA_URL
+              value: "http://eureka-server:8761/eureka/"
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"
+          livenessProbe:
+            httpGet:
+              path: /api/v1/actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /api/v1/actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fcm-notification-service
+  labels:
+    app: fcm-notification-service
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP
+      name: http
+  selector:
+    app: fcm-notification-service

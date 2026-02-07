@@ -1,0 +1,107 @@
+spring:
+  application:
+    name: fcm-notification-service
+  
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/fcm_service}
+    username: ${DB_USERNAME:fcm_user}
+    password: ${DB_PASSWORD:fcm_pass}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      idle-timeout: 300000
+      connection-timeout: 20000
+  
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+    open-in-view: false
+  
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+
+# Server Configuration
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /api/v1
+
+# Eureka Client Configuration
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+    hostname: ${HOSTNAME:localhost}
+    instance-id: ${spring.application.name}:${random.value}
+    lease-renewal-interval-in-seconds: 30
+    lease-expiration-duration-in-seconds: 90
+
+# FCM Configuration
+fcm:
+  credential-json: ${FCM_CREDENTIAL_JSON:}
+  credential-path: ${FCM_CREDENTIAL_PATH:}
+  topic:
+    admin: ${FCM_TOPIC_ADMIN:admin}
+    user: ${FCM_TOPIC_USER:user}
+    prefix:
+      admin: ${FCM_TOPIC_PREFIX_ADMIN:admin}
+      job: ${FCM_TOPIC_PREFIX_JOB:job}
+    job:
+      enabled: ${FCM_TOPIC_JOB_ENABLED:true}
+
+# JWT Configuration
+jwt:
+  secret: ${JWT_SECRET:your-256-bit-secret-key-here-must-be-at-least-32-characters}
+  expiration: ${JWT_EXPIRATION:86400000} # 24 hours in milliseconds
+
+# Logging
+logging:
+  level:
+    com.octopus.fcm: INFO
+    org.springframework.security: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+
+# Management / Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+  info:
+    env:
+      enabled: true
+
+# OpenAPI / Swagger
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+  info:
+    title: FCM Notification Service API
+    description: Firebase Cloud Messaging Microservice for Push Notifications
+    version: 1.0.0
+    contact:
+      name: Octopus Tech
+      email: support@octopus-tech.com

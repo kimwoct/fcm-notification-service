@@ -1,0 +1,80 @@
+version: '3.8'
+
+services:
+  # FCM Notification Service
+  fcm-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: fcm-notification-service
+    ports:
+      - "8082:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - DB_URL=jdbc:postgresql://postgres:5432/fcm_service
+      - DB_USERNAME=fcm_user
+      - DB_PASSWORD=fcm_pass
+      - FCM_CREDENTIAL_JSON=${FCM_CREDENTIAL_JSON}
+      - JWT_SECRET=${JWT_SECRET}
+      - EUREKA_URL=http://eureka:8761/eureka/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+    networks:
+      - fcm-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/v1/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: fcm-postgres
+    environment:
+      POSTGRES_DB: fcm_service
+      POSTGRES_USER: fcm_user
+      POSTGRES_PASSWORD: fcm_pass
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../src/main/resources/db/migration/V1__init_fcm_schema.sql:/docker-entrypoint-initdb.d/01-init.sql
+    ports:
+      - "5433:5432"
+    networks:
+      - fcm-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fcm_user -d fcm_service"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Eureka Server (Service Discovery)
+  eureka:
+    image: steeltoeoss/eureka-server:latest
+    container_name: fcm-eureka
+    ports:
+      - "8761:8761"
+    environment:
+      - EUREKA_CLIENT_REGISTER_WITH_EUREKA=false
+      - EUREKA_CLIENT_FETCH_REGISTRY=false
+    networks:
+      - fcm-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8761/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  postgres_data:
+
+networks:
+  fcm-network:
+    driver: bridge
